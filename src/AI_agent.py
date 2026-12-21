@@ -13,6 +13,12 @@ import pymysql
 import os
 from dotenv import load_dotenv
 
+# Segunda camada de segurança: valida o SQL gerado antes de executar
+from sql_guard import SQLNaoPermitido, validar_sql
+
+# Tempo máximo de cada consulta no MySQL, em milissegundos
+TIMEOUT_CONSULTA_MS = 5000
+
 # Carrega as variáveis do arquivo .env para o ambiente Python
 load_dotenv()
 
@@ -110,7 +116,10 @@ def gerar_sql(pergunta: str) -> str:
 def executar_sql(query: str) -> list:
     """
     Executa a query SQL no MySQL e retorna os resultados.
-    Simula um usuário com permissão apenas de SELECT.
+
+    Terceira camada de segurança: a sessão é aberta como somente leitura e
+    com tempo máximo por consulta. Em produção, DB_USER deve ser um usuário
+    com permissão apenas de SELECT (ver sql/usuario_leitura.sql).
     """
 
     # Estabelece a conexão com o banco usando variáveis do .env
@@ -130,7 +139,11 @@ def executar_sql(query: str) -> list:
         # Abre o cursor para executar comandos SQL
         with conexao.cursor() as cursor:
 
-            # Executa a query gerada pela IA
+            # Sessão somente leitura: o banco recusa qualquer escrita
+            cursor.execute("SET SESSION TRANSACTION READ ONLY")
+            cursor.execute(f"SET SESSION max_execution_time = {TIMEOUT_CONSULTA_MS}")
+
+            # Executa a query gerada pela IA (já validada)
             cursor.execute(query)
 
             # Busca todos os resultados retornados
@@ -258,6 +271,13 @@ def main():
 
         if sql == "INVALIDO":
             print("\nPergunta inválida. Faça perguntas sobre alimentos e nutrição.")
+            continue
+
+        # Segunda camada: o SQL só segue se passar na validação do parser
+        try:
+            sql = validar_sql(sql)
+        except SQLNaoPermitido as erro:
+            print(f"\nConsulta recusada pela validação: {erro}")
             continue
 
         # Exibe a query gerada para transparência e aprendizado

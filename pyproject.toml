@@ -1,0 +1,4 @@
+[tool.pytest.ini_options]
+# Os módulos ficam em src/ e se importam pelo nome (ex.: "from ingest import ...").
+pythonpath = ["src"]
+testpaths = ["tests"]

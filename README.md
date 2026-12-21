@@ -46,7 +46,7 @@ CSV Processado → Power BI (visualização)
 
 ↓
 
-ai_agent.py (Text-to-SQL com Groq)
+AI_agent.py (Text-to-SQL com Groq)
 
 ---
 
@@ -70,7 +70,9 @@ nutrinsights/
 
 │   ├── clean.py           # Limpeza, tradução e exportação dos dados
 
-│   └── ai_agent.py        # Agente de IA Text-to-SQL com Groq
+│   ├── AI_agent.py        # Agente de IA Text-to-SQL com Groq
+│   └── sql_guard.py       # Validação do SQL gerado pela IA
+├── tests/                 # Testes automatizados (pytest)
 
 ├── sql/
 
@@ -144,9 +146,10 @@ Resposta:
 Os alimentos mais calóricos são especiarias e óleos vegetais,
 com destaque para óleos de peixe que chegam a 900 kcal/100g...
 
-**Segurança em duas camadas:**
-- Camada da IA: bloqueio de operações de escrita e perguntas fora do contexto
-- Camada do banco: usuário com permissão apenas de SELECT
+**Segurança em três camadas:**
+- **Prompt:** a IA é instruída a recusar operações de escrita e perguntas fora do contexto
+- **Validação do SQL (`sql_guard.py`):** o SQL gerado é analisado com `sqlglot` e só é executado se for um único SELECT, sem escrita escondida em subconsultas e apenas na tabela `alimentos`; o resultado é limitado a 100 linhas
+- **Banco:** sessão MySQL somente leitura, com timeout de 5s, e usuário com permissão apenas de SELECT (`sql/usuario_leitura.sql`)
 
 ---
 
@@ -202,10 +205,22 @@ cd src
 python populate_db.py
 
 # 3. Limpe e exporte os dados
-python test_clean.py
+python clean.py
 
-# 4. Execute o agente de IA (opcional)
-python ai_agent.py
+# 4. Crie o usuário somente leitura do agente (opcional, recomendado)
+mysql -u root -p < ../sql/usuario_leitura.sql
+
+# 5. Execute o agente de IA (opcional)
+python AI_agent.py
+```
+
+### Testes
+
+Os testes rodam sem internet e sem banco (as respostas da API e a tradução são simuladas):
+
+```bash
+pip install -r requirements-dev.txt
+pytest
 ```
 
 ### Power BI

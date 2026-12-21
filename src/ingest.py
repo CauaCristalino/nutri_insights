@@ -1,12 +1,5 @@
 import requests
 import json
-from pathlib import Path
-import os
-from dotenv import load_dotenv
-
-
-import requests
-import json
 import os
 from pathlib import Path
 from dotenv import load_dotenv
@@ -64,11 +57,14 @@ def extrair_campos(alimentos: list) -> list:
     for alimento in alimentos:
         nutrientes_raw = alimento.get("foodNutrients", [])
 
-        # transforma a lista de nutrientes em dicionário {nome: valor}
+        # transforma a lista de nutrientes em dicionário {nome: valor}.
+        # "Energy" vem duas vezes da API (kcal e kJ), então é tratado à parte.
         nutrientes = {
             n.get("nutrientName"): n.get("value")
             for n in nutrientes_raw
+            if n.get("nutrientName") != "Energy"
         }
+        nutrientes["Energy"] = extrair_calorias(nutrientes_raw)
 
         registro = {
             "nome":      alimento.get("description", "").strip(),
@@ -85,6 +81,28 @@ def extrair_campos(alimentos: list) -> list:
             resultado.append(registro)
 
     return resultado
+
+
+KJ_POR_KCAL = 4.184
+
+
+def extrair_calorias(nutrientes_raw: list) -> float | None:
+    """
+    Devolve a energia em kcal.
+
+    A USDA manda "Energy" em kcal e em kJ com o mesmo nome. Usamos o valor em kcal;
+    se só houver kJ, convertemos (1 kcal = 4,184 kJ).
+    """
+    energia = {
+        (n.get("unitName") or "").upper(): n.get("value")
+        for n in nutrientes_raw
+        if n.get("nutrientName") == "Energy" and n.get("value") is not None
+    }
+    if "KCAL" in energia:
+        return energia["KCAL"]
+    if "KJ" in energia:
+        return round(energia["KJ"] / KJ_POR_KCAL, 1)
+    return None
 
 
 def salvar_raw(dados: list, nome_arquivo: str) -> None:
