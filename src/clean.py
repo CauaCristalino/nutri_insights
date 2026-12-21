@@ -112,3 +112,9 @@ def atualizar_banco(df: pd.DataFrame) -> None:
     )
 
     print(f"Banco atualizado com {len(df)} registros traduzidos.")
+
+if __name__ == "__main__":
+    # Etapa de limpeza do pipeline (antes rodava pelo antigo test_clean.py)
+    df_limpo = limpar_dados(carregar_dados())
+    exportar_csv(df_limpo, "alimentos_limpos.csv")
+    atualizar_banco(df_limpo)
